@@ -1,0 +1,164 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user account, verification documents, wallet, and role state.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "role": { "type": "string", "enum": ["customer", "rider", "owner"] },
+        "verificationStatus": { "type": "string", "enum": ["unverified", "pending", "verified"] },
+        "cnicLast4": { "type": "string", "maxLength": 8 },
+        "licenseNumber": { "type": "string", "maxLength": 40 },
+        "vehicleModel": { "type": "string", "maxLength": 60 },
+        "vehiclePlate": { "type": "string", "maxLength": 24 },
+        "riderCode": { "type": "string", "maxLength": 24, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "walletBalancePkr": { "type": "number" },
+        "totalEarnedPkr": { "type": "number" },
+        "totalCommissionPaidPkr": { "type": "number" },
+        "xp": { "type": "number" },
+        "streakDays": { "type": "number" },
+        "completedTrips": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "verificationStatus", "walletBalancePkr", "totalEarnedPkr", "totalCommissionPaidPkr", "xp", "streakDays", "completedTrips", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Non-PII public rider/customer profile for live map markers, connections, and leaderboard.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "photoUrl": { "type": "string", "maxLength": 400 },
+        "role": { "type": "string", "enum": ["customer", "rider", "owner"] },
+        "riderCode": { "type": "string", "maxLength": 24, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "vehicleModel": { "type": "string", "maxLength": 60 },
+        "vehiclePlate": { "type": "string", "maxLength": 24 },
+        "verified": { "type": "boolean" },
+        "isOnline": { "type": "boolean" },
+        "xp": { "type": "number" },
+        "streakDays": { "type": "number" },
+        "completedTrips": { "type": "number" },
+        "rating": { "type": "number" },
+        "currentLat": { "type": "number" },
+        "currentLng": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "verified", "isOnline", "xp", "streakDays", "completedTrips", "rating", "updatedAt"]
+    },
+    "RideOrder": {
+      "title": "RideOrder",
+      "description": "Ride-hailing or pick-and-drop parcel order connecting customer and rider.",
+      "type": "object",
+      "properties": {
+        "orderCode": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "serviceType": { "type": "string", "enum": ["bike_ride", "pick_drop", "express_parcel"] },
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "riderId": { "type": "string", "maxLength": 128 },
+        "riderName": { "type": "string", "maxLength": 80 },
+        "riderVehicle": { "type": "string", "maxLength": 80 },
+        "pickupAddress": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "pickupLat": { "type": "number" },
+        "pickupLng": { "type": "number" },
+        "dropoffAddress": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "dropoffLat": { "type": "number" },
+        "dropoffLng": { "type": "number" },
+        "parcelNote": { "type": "string", "maxLength": 240 },
+        "distanceKm": { "type": "number" },
+        "durationMin": { "type": "number" },
+        "farePkr": { "type": "number" },
+        "commissionRate": { "type": "number" },
+        "commissionPkr": { "type": "number" },
+        "riderNetPkr": { "type": "number" },
+        "otpCode": { "type": "string", "minLength": 4, "maxLength": 6 },
+        "status": { "type": "string", "enum": ["searching", "accepted", "arriving", "picked_up", "completed", "cancelled"] },
+        "customerRating": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderCode", "serviceType", "customerId", "customerName", "pickupAddress", "pickupLat", "pickupLng", "dropoffAddress", "dropoffLat", "dropoffLng", "distanceKm", "durationMin", "farePkr", "commissionRate", "commissionPkr", "riderNetPkr", "otpCode", "status", "createdAt", "updatedAt"]
+    },
+    "AccountConnection": {
+      "title": "AccountConnection",
+      "description": "Direct account link between a Customer and a Rider.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "riderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "riderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "riderCode": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "status": { "type": "string", "enum": ["connected", "paused"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerId", "customerName", "riderId", "riderName", "riderCode", "status", "createdAt", "updatedAt"]
+    },
+    "CommissionEntry": {
+      "title": "CommissionEntry",
+      "description": "Immutable commission ledger entry recorded on completed orders.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderCode": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "riderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "riderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farePkr": { "type": "number" },
+        "commissionRate": { "type": "number" },
+        "commissionPkr": { "type": "number" },
+        "riderNetPkr": { "type": "number" },
+        "settled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "orderCode", "riderId", "riderName", "customerId", "farePkr", "commissionRate", "commissionPkr", "riderNetPkr", "settled", "createdAt"]
+    },
+    "PlatformConfig": {
+      "title": "PlatformConfig",
+      "description": "Owner-controlled fare, commission, and reward pool parameters.",
+      "type": "object",
+      "properties": {
+        "commissionRate": { "type": "number" },
+        "baseFarePkr": { "type": "number" },
+        "perKmRatePkr": { "type": "number" },
+        "parcelBasePkr": { "type": "number" },
+        "weeklyPrizePoolPkr": { "type": "number" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["commissionRate", "baseFarePkr", "perKmRatePkr", "parcelBasePkr", "weeklyPrizePoolPkr", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account & verification records isolated from public queries."
+    },
+    "/publicProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public non-PII profiles for verified riders, live tracking, and leaderboard."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/RideOrder" },
+      "description": "Live ride and pick-and-drop parcel orders."
+    },
+    "/connections/{connectionId}": {
+      "schema": { "$ref": "#/entities/AccountConnection" },
+      "description": "Direct connections linking customer accounts with riders."
+    },
+    "/commissionLedger/{entryId}": {
+      "schema": { "$ref": "#/entities/CommissionEntry" },
+      "description": "Platform commission records for completed orders."
+    },
+    "/platformSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/PlatformConfig" },
+      "description": "Global platform tariff and commission settings managed by the owner."
+    }
+  }
+}

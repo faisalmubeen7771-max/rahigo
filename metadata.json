@@ -1,0 +1,6 @@
+{
+  "name": "RaahiGo",
+  "description": "RaahiGo — Verified bike rides, pick & drop parcel delivery, live Google Maps routing, owner commission controls, and rider champion rewards.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

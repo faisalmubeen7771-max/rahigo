@@ -1,0 +1,481 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isEmailVerified() && (
+        request.auth.token.email == 'faisalmubeen7771@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // --- Validation Helpers ---
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'email', 'role', 'verificationStatus',
+        'walletBalancePkr', 'totalEarnedPkr', 'totalCommissionPaidPkr',
+        'xp', 'streakDays', 'completedTrips', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'displayName', 'email', 'phone', 'role', 'verificationStatus',
+        'cnicLast4', 'licenseNumber', 'vehicleModel', 'vehiclePlate', 'riderCode',
+        'walletBalancePkr', 'totalEarnedPkr', 'totalCommissionPaidPkr',
+        'xp', 'streakDays', 'completedTrips', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.uid)
+      && data.uid == userId
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+      && data.email is string && data.email.size() <= 160
+      && (!('phone' in data) || (data.phone is string && data.phone.size() <= 24))
+      && data.role in ['customer', 'rider', 'owner']
+      && data.verificationStatus in ['unverified', 'pending', 'verified']
+      && (!('cnicLast4' in data) || (data.cnicLast4 is string && data.cnicLast4.size() <= 8))
+      && (!('licenseNumber' in data) || (data.licenseNumber is string && data.licenseNumber.size() <= 40))
+      && (!('vehicleModel' in data) || (data.vehicleModel is string && data.vehicleModel.size() <= 60))
+      && (!('vehiclePlate' in data) || (data.vehiclePlate is string && data.vehiclePlate.size() <= 24))
+      && (!('riderCode' in data) || (data.riderCode is string && data.riderCode.size() <= 24 && data.riderCode.matches('^[a-zA-Z0-9_\\-]*$')))
+      && data.walletBalancePkr is number && data.walletBalancePkr >= 0
+      && data.totalEarnedPkr is number && data.totalEarnedPkr >= 0
+      && data.totalCommissionPaidPkr is number && data.totalCommissionPaidPkr >= 0
+      && data.xp is number && data.xp >= 0
+      && data.streakDays is number && data.streakDays >= 0
+      && data.completedTrips is number && data.completedTrips >= 0
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'role', 'verified', 'isOnline',
+        'xp', 'streakDays', 'completedTrips', 'rating', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'displayName', 'photoUrl', 'role', 'riderCode',
+        'vehicleModel', 'vehiclePlate', 'verified', 'isOnline',
+        'xp', 'streakDays', 'completedTrips', 'rating',
+        'currentLat', 'currentLng', 'updatedAt'
+      ])
+      && isValidId(data.uid)
+      && data.uid == userId
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+      && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 400))
+      && data.role in ['customer', 'rider', 'owner']
+      && (!('riderCode' in data) || (data.riderCode is string && data.riderCode.size() <= 24 && data.riderCode.matches('^[a-zA-Z0-9_\\-]*$')))
+      && (!('vehicleModel' in data) || (data.vehicleModel is string && data.vehicleModel.size() <= 60))
+      && (!('vehiclePlate' in data) || (data.vehiclePlate is string && data.vehiclePlate.size() <= 24))
+      && data.verified is bool
+      && data.isOnline is bool
+      && data.xp is number && data.xp >= 0
+      && data.streakDays is number && data.streakDays >= 0
+      && data.completedTrips is number && data.completedTrips >= 0
+      && data.rating is number && data.rating >= 0 && data.rating <= 5
+      && (!('currentLat' in data) || data.currentLat is number)
+      && (!('currentLng' in data) || data.currentLng is number)
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+        'orderCode', 'serviceType', 'customerId', 'customerName',
+        'pickupAddress', 'pickupLat', 'pickupLng',
+        'dropoffAddress', 'dropoffLat', 'dropoffLng',
+        'distanceKm', 'durationMin', 'farePkr', 'commissionRate',
+        'commissionPkr', 'riderNetPkr', 'otpCode', 'status',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'orderCode', 'serviceType', 'customerId', 'customerName',
+        'riderId', 'riderName', 'riderVehicle',
+        'pickupAddress', 'pickupLat', 'pickupLng',
+        'dropoffAddress', 'dropoffLat', 'dropoffLng',
+        'parcelNote', 'distanceKm', 'durationMin', 'farePkr',
+        'commissionRate', 'commissionPkr', 'riderNetPkr', 'otpCode',
+        'status', 'customerRating', 'createdAt', 'updatedAt'
+      ])
+      && data.orderCode is string && data.orderCode.size() >= 3 && data.orderCode.size() <= 24 && data.orderCode.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.serviceType in ['bike_ride', 'pick_drop', 'express_parcel']
+      && isValidId(data.customerId)
+      && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80
+      && (!('riderId' in data) || data.riderId == null || isValidId(data.riderId))
+      && (!('riderName' in data) || data.riderName == null || (data.riderName is string && data.riderName.size() <= 80))
+      && (!('riderVehicle' in data) || data.riderVehicle == null || (data.riderVehicle is string && data.riderVehicle.size() <= 80))
+      && data.pickupAddress is string && data.pickupAddress.size() >= 2 && data.pickupAddress.size() <= 240
+      && data.pickupLat is number && data.pickupLng is number
+      && data.dropoffAddress is string && data.dropoffAddress.size() >= 2 && data.dropoffAddress.size() <= 240
+      && data.dropoffLat is number && data.dropoffLng is number
+      && (!('parcelNote' in data) || (data.parcelNote is string && data.parcelNote.size() <= 240))
+      && data.distanceKm is number && data.distanceKm >= 0
+      && data.durationMin is number && data.durationMin >= 0
+      && data.farePkr is number && data.farePkr > 0
+      && data.commissionRate is number && data.commissionRate >= 0 && data.commissionRate <= 50
+      && data.commissionPkr is number && data.commissionPkr >= 0
+      && data.riderNetPkr is number && data.riderNetPkr >= 0
+      && data.otpCode is string && data.otpCode.size() >= 4 && data.otpCode.size() <= 6
+      && data.status in ['searching', 'accepted', 'arriving', 'picked_up', 'completed', 'cancelled']
+      && (!('customerRating' in data) || data.customerRating == null || (data.customerRating is number && data.customerRating >= 1 && data.customerRating <= 5))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidConnection(data) {
+      return data.keys().hasAll([
+        'customerId', 'customerName', 'riderId', 'riderName', 'riderCode', 'status', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'customerId', 'customerName', 'riderId', 'riderName', 'riderCode', 'status', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.customerId)
+      && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80
+      && isValidId(data.riderId)
+      && data.riderName is string && data.riderName.size() >= 1 && data.riderName.size() <= 80
+      && data.riderCode is string && data.riderCode.size() >= 2 && data.riderCode.size() <= 24
+      && data.status in ['connected', 'paused']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidCommissionEntry(data) {
+      return data.keys().hasAll([
+        'orderId', 'orderCode', 'riderId', 'riderName', 'customerId',
+        'farePkr', 'commissionRate', 'commissionPkr', 'riderNetPkr', 'settled', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'orderId', 'orderCode', 'riderId', 'riderName', 'customerId',
+        'farePkr', 'commissionRate', 'commissionPkr', 'riderNetPkr', 'settled', 'createdAt'
+      ])
+      && isValidId(data.orderId)
+      && data.orderCode is string && data.orderCode.size() >= 3 && data.orderCode.size() <= 24
+      && isValidId(data.riderId)
+      && data.riderName is string && data.riderName.size() >= 1 && data.riderName.size() <= 80
+      && isValidId(data.customerId)
+      && data.farePkr is number && data.farePkr > 0
+      && data.commissionRate is number && data.commissionRate >= 0 && data.commissionRate <= 50
+      && data.commissionPkr is number && data.commissionPkr >= 0
+      && data.riderNetPkr is number && data.riderNetPkr >= 0
+      && data.settled is bool
+      && data.createdAt is timestamp;
+    }
+
+    function isValidPlatformConfig(data) {
+      return data.keys().hasAll([
+        'commissionRate', 'baseFarePkr', 'perKmRatePkr', 'parcelBasePkr', 'weeklyPrizePoolPkr', 'updatedBy', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'commissionRate', 'baseFarePkr', 'perKmRatePkr', 'parcelBasePkr', 'weeklyPrizePoolPkr', 'updatedBy', 'updatedAt'
+      ])
+      && data.commissionRate is number && data.commissionRate >= 0 && data.commissionRate <= 40
+      && data.baseFarePkr is number && data.baseFarePkr >= 20
+      && data.perKmRatePkr is number && data.perKmRatePkr >= 5
+      && data.parcelBasePkr is number && data.parcelBasePkr >= 30
+      && data.weeklyPrizePoolPkr is number && data.weeklyPrizePoolPkr >= 0
+      && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
+      && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Admins Registry
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin() && isValidId(uid);
+    }
+
+    // Private User Accounts (PII Isolated)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isEmailVerified()
+        && isValidId(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            isOwner(userId)
+            && incoming().role in ['customer', 'rider']
+            && incoming().verificationStatus in ['unverified', 'pending']
+            && incoming().walletBalancePkr == 0
+            && incoming().totalEarnedPkr == 0
+            && incoming().totalCommissionPaidPkr == 0
+            && incoming().xp == 0
+            && incoming().streakDays == 0
+            && incoming().completedTrips == 0
+          )
+        );
+
+      allow update: if isEmailVerified()
+        && isValidId(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            isOwner(userId)
+            && (
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'displayName', 'phone', 'role', 'verificationStatus',
+                  'cnicLast4', 'licenseNumber', 'vehicleModel', 'vehiclePlate', 'riderCode', 'updatedAt'
+                ])
+                && incoming().role in ['customer', 'rider']
+                && (
+                  incoming().verificationStatus == existing().verificationStatus ||
+                  incoming().verificationStatus == 'pending'
+                )
+              )
+              ||
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'walletBalancePkr', 'totalEarnedPkr', 'totalCommissionPaidPkr',
+                  'xp', 'streakDays', 'completedTrips', 'updatedAt'
+                ])
+                && incoming().xp >= existing().xp
+                && incoming().completedTrips >= existing().completedTrips
+                && incoming().totalEarnedPkr >= existing().totalEarnedPkr
+                && incoming().totalCommissionPaidPkr >= existing().totalCommissionPaidPkr
+              )
+            )
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Public Non-PII Profiles (Riders, Leaderboard, Live Location)
+    match /publicProfiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.role in ['rider', 'owner', 'customer']
+      );
+
+      allow create: if isEmailVerified()
+        && isValidId(userId)
+        && isValidPublicProfile(incoming(), userId)
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            isOwner(userId)
+            && incoming().role in ['customer', 'rider']
+            && incoming().verified == false
+          )
+        );
+
+      allow update: if isEmailVerified()
+        && isValidId(userId)
+        && isValidPublicProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            isOwner(userId)
+            && incoming().verified == existing().verified
+            && incoming().role in ['customer', 'rider']
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoUrl', 'role', 'riderCode', 'vehicleModel', 'vehiclePlate',
+              'isOnline', 'xp', 'streakDays', 'completedTrips', 'rating',
+              'currentLat', 'currentLng', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Ride & Pick-and-Drop Orders
+    match /orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && (
+        isAdmin() ||
+        existing().customerId == request.auth.uid ||
+        existing().riderId == request.auth.uid ||
+        existing().status == 'searching'
+      );
+
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.customerId == request.auth.uid ||
+        resource.data.riderId == request.auth.uid ||
+        resource.data.status == 'searching'
+      );
+
+      allow create: if isEmailVerified()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().customerId == request.auth.uid
+        && incoming().status == 'searching'
+        && (!('riderId' in incoming()) || incoming().riderId == null)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isEmailVerified()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().customerId == existing().customerId
+        && incoming().orderCode == existing().orderCode
+        && incoming().farePkr == existing().farePkr
+        && incoming().commissionRate == existing().commissionRate
+        && incoming().commissionPkr == existing().commissionPkr
+        && incoming().riderNetPkr == existing().riderNetPkr
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().status == 'searching'
+            && incoming().status == 'accepted'
+            && incoming().riderId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'riderId', 'riderName', 'riderVehicle', 'status', 'updatedAt'
+            ])
+          )
+          ||
+          (
+            existing().riderId == request.auth.uid
+            && existing().status in ['accepted', 'arriving', 'picked_up']
+            && incoming().riderId == existing().riderId
+            && (
+              (existing().status == 'accepted' && incoming().status in ['arriving', 'picked_up']) ||
+              (existing().status == 'arriving' && incoming().status == 'picked_up') ||
+              (existing().status == 'picked_up' && incoming().status == 'completed')
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          ||
+          (
+            existing().customerId == request.auth.uid
+            && existing().status in ['searching', 'accepted']
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          ||
+          (
+            existing().customerId == request.auth.uid
+            && existing().status == 'completed'
+            && (!('customerRating' in existing()) || existing().customerRating == null)
+            && incoming().status == 'completed'
+            && incoming().customerRating is number
+            && incoming().diff(existing()).affectedKeys().hasOnly(['customerRating', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // Customer <-> Rider Account Connections
+    match /connections/{connectionId} {
+      allow get: if isSignedIn() && isValidId(connectionId) && (
+        isAdmin() ||
+        existing().customerId == request.auth.uid ||
+        existing().riderId == request.auth.uid
+      );
+
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.customerId == request.auth.uid ||
+        resource.data.riderId == request.auth.uid
+      );
+
+      allow create: if isEmailVerified()
+        && isValidId(connectionId)
+        && isValidConnection(incoming())
+        && (incoming().customerId == request.auth.uid || incoming().riderId == request.auth.uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isEmailVerified()
+        && isValidId(connectionId)
+        && isValidConnection(incoming())
+        && incoming().customerId == existing().customerId
+        && incoming().riderId == existing().riderId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            (existing().customerId == request.auth.uid || existing().riderId == request.auth.uid)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(connectionId) && (
+        isAdmin() ||
+        existing().customerId == request.auth.uid ||
+        existing().riderId == request.auth.uid
+      );
+    }
+
+    // Commission Ledger
+    match /commissionLedger/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId) && (
+        isAdmin() ||
+        existing().riderId == request.auth.uid
+      );
+
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.riderId == request.auth.uid
+      );
+
+      allow create: if isEmailVerified()
+        && isValidId(entryId)
+        && isValidCommissionEntry(incoming())
+        && incoming().createdAt == request.time
+        && (
+          isAdmin() || (
+            incoming().riderId == request.auth.uid
+            && incoming().settled == false
+            && exists(/databases/$(database)/documents/orders/$(incoming().orderId))
+            && get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.riderId == request.auth.uid
+          )
+        );
+
+      allow update: if isAdmin()
+        && isValidId(entryId)
+        && isValidCommissionEntry(incoming())
+        && incoming().orderId == existing().orderId
+        && incoming().createdAt == existing().createdAt;
+
+      allow delete: if isAdmin() && isValidId(entryId);
+    }
+
+    // Global Platform Settings
+    match /platformSettings/{settingId} {
+      allow get: if isSignedIn() && isValidId(settingId);
+      allow list: if isSignedIn() && resource.data.commissionRate >= 0;
+      allow create, update: if isAdmin() && isValidId(settingId) && isValidPlatformConfig(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+  }
+}
